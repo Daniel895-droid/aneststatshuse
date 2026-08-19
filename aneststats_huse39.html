@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>AnestStats HUSE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --papel:#F1F5F8; --grade:rgba(18,49,79,.055); --tinta:#12314F; --tinta-suave:#5A7189;
+  --scrub:#177E63; --scrub-esc:#0E5C48; --scrub-claro:#E2F1EC;
+  --ambar:#C77F0F; --ambar-claro:#F7EDDA; --alerta:#B3403A;
+  --card:#FFFFFF; --linha:#D9E2EA; --sombra:0 2px 12px rgba(18,49,79,.08);
+  --fd:'Sora',-apple-system,sans-serif; --fb:-apple-system,"SF Pro Text",Segoe UI,Roboto,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:var(--fb);color:var(--tinta);min-height:100vh;
+  background:
+    linear-gradient(var(--grade) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grade) 1px,transparent 1px),
+    var(--papel);
+  background-size:22px 22px;
+}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit}
+select,input{font-family:inherit;font-size:16px}
+header{
+  position:sticky;top:0;z-index:20;background:var(--tinta);color:#fff;
+  padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;
+}
+header .titulo{font-family:var(--fd);font-weight:800;font-size:20px;letter-spacing:.5px}
+header .titulo span{color:#6FCFB4}
+header small{display:block;font-size:11px;letter-spacing:2.5px;opacity:.7;text-transform:uppercase;margin-top:2px}
+.filtros{
+  position:sticky;top:0;z-index:19;background:rgba(241,245,248,.94);backdrop-filter:blur(8px);
+  padding:10px 16px;display:flex;gap:8px;border-bottom:1px solid var(--linha)
+}
+.filtros select{
+  flex:1;min-width:0;border:1.5px solid var(--linha);border-radius:12px;padding:10px 12px;background:#fff;
+  font-weight:600;color:var(--tinta)
+}
+main{max-width:820px;margin:0 auto;padding:16px 16px 60px}
+/* ===== import ===== */
+#tela-import{text-align:center;padding:20px 0}
+.drop{border:2px dashed var(--scrub);border-radius:18px;background:#fff;padding:34px 20px;box-shadow:var(--sombra)}
+.drop h2{font-family:var(--fd);font-weight:800;font-size:20px;margin-bottom:8px}
+.drop p{color:var(--tinta-suave);font-size:14px;line-height:1.5;margin-bottom:18px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:13px 20px;
+  font-size:15px;font-weight:700;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn-verde{background:var(--scrub);color:#fff;box-shadow:var(--sombra)}
+.btn-linha{border:1.5px solid var(--scrub);color:var(--scrub-esc)}
+.btn-tinta{background:var(--tinta);color:#fff}
+/* ===== cartão-ponto (herói) ===== */
+.hero{
+  background:var(--card);border-radius:20px;box-shadow:var(--sombra);
+  padding:18px;margin-bottom:14px;border-top:5px solid var(--scrub)
+}
+.hero .rotulo{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--tinta-suave);font-weight:700}
+.hero .quem{font-family:var(--fd);font-weight:800;font-size:17px;margin:2px 0 12px}
+.hero-corpo{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.numerao{font-family:var(--fd);font-weight:800;font-size:64px;line-height:.95;color:var(--scrub-esc);
+  font-variant-numeric:tabular-nums;min-width:120px}
+.numerao small{display:block;font-size:13px;font-weight:600;color:var(--tinta-suave);letter-spacing:.5px;margin-top:6px}
+.calendario{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;flex:1;min-width:238px}
+.calendario .dsem{font-size:10px;text-align:center;color:var(--tinta-suave);font-weight:700}
+.dia{
+  aspect-ratio:1;border-radius:8px;background:var(--papel);border:1px solid var(--linha);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--fd);font-size:12px;font-weight:600;color:var(--tinta-suave)
+}
+.dia.vazio{background:transparent;border:none}
+.dia.ponto{background:var(--scrub);border-color:var(--scrub-esc);color:#fff;font-weight:800}
+.dia.parcial{background:var(--scrub-claro);border-color:var(--scrub);color:var(--scrub-esc)}
+/* ===== KPIs ===== */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border-radius:16px;box-shadow:var(--sombra);padding:14px}
+.kpi .v{font-family:var(--fd);font-weight:800;font-size:28px;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--tinta-suave);font-weight:600;margin-top:2px}
+/* ===== seções ===== */
+.secao{background:var(--card);border-radius:18px;box-shadow:var(--sombra);padding:16px;margin-bottom:14px}
+.secao h3{font-family:var(--fd);font-weight:800;font-size:15px;letter-spacing:.3px;margin-bottom:12px}
+.secao h3 small{font-weight:400;color:var(--tinta-suave);font-size:12px}
+canvas{max-width:100%}
+/* ranking */
+.rk{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--linha)}
+.rk:last-child{border-bottom:none}
+.rk .nome{flex:1;font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .tagf{font-size:9.5px;font-weight:800;letter-spacing:.5px;border-radius:8px;padding:2px 7px;text-transform:uppercase}
+.tag-s{background:var(--scrub-claro);color:var(--scrub-esc)}
+.tag-r{background:var(--ambar-claro);color:var(--ambar)}
+.rk .barra{flex:2;height:10px;border-radius:5px;background:var(--papel);overflow:hidden}
+.rk .barra div{height:100%;border-radius:5px}
+.rk .dias{font-family:var(--fd);font-weight:800;font-size:16px;min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
+.rk .dias small{font-weight:400;font-size:10px;color:var(--tinta-suave)}
+.acoes{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.dica{font-size:12.5px;color:var(--tinta-suave);line-height:1.5}
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--tinta);color:#fff;
+  border-radius:12px;padding:11px 18px;font-size:14px;font-weight:600;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none;max-width:88vw;text-align:center}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:no-preference){
+  .hero,.kpi,.secao{animation:sobe .35s ease both}
+  @keyframes sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titulo">ANEST<span>STATS</span> <small style="display:inline;letter-spacing:1px">HUSE</small></div>
+  <small>Painel analítico · dias trabalhados e escalas · v1.2</small>
+</header>
+
+<div class="filtros" id="filtros" style="display:none;flex-wrap:wrap">
+  <select id="f-mes" onchange="render()"></select>
+  <select id="f-grupo" onchange="render()">
+    <option value="">Todos</option>
+    <option value="S">Staffs</option>
+    <option value="R">Residentes</option>
+    <option value="R1">Só R1</option>
+    <option value="R2">Só R2</option>
+    <option value="R3">Só R3</option>
+  </select>
+  <select id="f-pessoa" onchange="render()"><option value="">Todo o serviço</option></select>
+</div>
+
+<main>
+  <!-- ===== importação ===== -->
+  <section id="tela-import">
+    <div class="drop">
+      <h2>Importar dados do MapaAnest</h2>
+      <p>Na Central do MapaAnest, toque em <b>⬇️ CSV</b> (período "Tudo")<br>e traga o arquivo para cá. Os dados ficam só neste aparelho.</p>
+      <button class="btn btn-verde" onclick="document.getElementById('csv').click()">📂 Escolher arquivo CSV</button>
+      <input type="file" id="csv" accept=".csv,text/csv" hidden>
+      <div style="margin-top:12px"><button class="btn btn-linha" onclick="carregarExemplo()">Ver com dados de exemplo</button></div>
+    </div>
+  </section>
+
+  <!-- ===== painel ===== -->
+  <section id="painel" style="display:none">
+    <div class="hero">
+      <div class="rotulo">Cartão-ponto · <span id="hero-mes"></span></div>
+      <div class="quem" id="hero-quem"></div>
+      <div class="hero-corpo">
+        <div class="numerao"><span id="hero-dias">0</span><small id="hero-dias-l">dias trabalhados</small></div>
+        <div class="calendario" id="hero-cal"></div>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="secao" id="sec-ranking">
+      <h3>Dias trabalhados no mês <small>· toque num nome para abrir a ficha</small></h3>
+      <div id="ranking"></div>
+    </div>
+
+    <div class="secao"><h3>Escalas por clínica no mês</h3><canvas id="g-clinicas" height="210"></canvas></div>
+    <div class="secao"><h3>Evolução mensal <small id="evo-sub"></small></h3><canvas id="g-evolucao" height="190"></canvas></div>
+    <div class="secao" id="sec-func"><h3>Staff × Residente no mês</h3><canvas id="g-funcao" height="200"></canvas></div>
+    <div class="secao"><h3>Escalas por dia da semana no mês</h3><canvas id="g-diasem" height="190"></canvas></div>
+
+    <div class="acoes">
+      <button class="btn btn-tinta" id="btn-pdf" onclick="gerarRelatorio()">📄 Relatório PDF</button>
+      <button class="btn btn-linha" onclick="document.getElementById('csv').click()">📂 Importar outro CSV</button>
+    </div>
+    <p class="dica">Fonte: exportação CSV da Central do MapaAnest. "Dias trabalhados" conta datas distintas — duas salas no mesmo dia valem um dia.</p>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== armazenamento seguro ===== */
+const store=(()=>{try{localStorage.setItem('__t','1');localStorage.removeItem('__t');return localStorage;}
+catch(e){const m={};return{getItem:k=>(k in m?m[k]:null),setItem:(k,v)=>{m[k]=String(v);},removeItem:k=>{delete m[k];}};}})();
+
+let linhas=[]; // {data,dia,sala,clinica,pessoa,funcao,periodo}
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const graficos={};
+let toastT;
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3000);}
+
+/* ===== importação ===== */
+document.getElementById('csv').addEventListener('change',ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=e=>{try{usarCSV(e.target.result);store.setItem('as_csv',e.target.result);
+    toast('Dados importados: '+linhas.length+' escalas.');}
+    catch(err){toast('Não consegui ler: '+err.message);}};
+  r.readAsText(f,'utf-8');ev.target.value='';
+});
+function usarCSV(texto){
+  const ls=texto.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
+  const cab=ls[0].toLowerCase();
+  if(!cab.includes('pessoa')||!cab.includes('data'))throw new Error('este não parece ser o CSV do MapaAnest');
+  const idx={};cab.split(';').forEach((c,i)=>idx[c.trim()]=i);
+  linhas=ls.slice(1).map(l=>{
+    const c=l.split(';');
+    const f=(c[idx.funcao]||'').trim();
+    const nv=(f.match(/R[1-3]/)||[''])[0];
+    return {data:c[idx.data]||'',dia:c[idx.dia]||'',sala:c[idx.sala]||'',
+      clinica:c[idx.clinica]||'',pessoa:c[idx.pessoa]||'',
+      funcao:f,nivel:nv,res:/Residente/i.test(f),periodo:c[idx.periodo]||''};
+  }).filter(r=>r.data&&r.pessoa);
+  if(!linhas.length)throw new Error('nenhuma escala encontrada no arquivo');
+  montarFiltros();render();
+  document.getElementById('tela-import').style.display='none';
+  document.getElementById('painel').style.display='';
+  document.getElementById('filtros').style.display='';
+}
+function carregarExemplo(){
+  const pessoas=[['Dr. Luizinho','Staff'],['Dr. Guy','Staff'],['Dra. Manu','Staff'],['Dra. Cris','Staff'],
+    ['Dr. Gabriel Quintela','Staff'],['Dra. Bruna Spindola','Staff'],
+    ['Dra. Moema','Residente'],['Dr. Matheus','Residente'],['Dra. Mariana','Residente'],
+    ['Dr. Pedro Rey','Residente'],['Dra. Denise','Residente'],['Dra. Raquel','Residente']];
+  const clin=[['1','Plástica'],['3','Urologia'],['4','Otorrino'],['5','Cir. Vascular'],
+    ['7','Ortopedia'],['11','Ginecologia'],['15','Proctologia'],['16','Pediátrica'],['','HEMODINÂMICA']];
+  const dias=['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira'];
+  let csv='data;dia;sala;clinica;pessoa;funcao;periodo\n';
+  const hoje=new Date();
+  for(let s=0;s<14;s++)for(let d=0;d<5;d++){
+    const dt=new Date(hoje-((s*7+(hoje.getDay()+6-d)%7+1)*864e5));
+    const iso=dt.toISOString().slice(0,10);
+    clin.forEach((c,i)=>{
+      const st=pessoas[(i+s+d)%6], re=pessoas[6+(i+s*2+d)%6];
+      csv+=`${iso};${dias[d]};${c[0]};${c[1]};${st[0]};Staff;dia todo\n`;
+      csv+=`${iso};${dias[d]};${c[0]};${c[1]};${re[0]};Residente;dia todo\n`;
+    });
+  }
+  usarCSV(csv);toast('Dados de exemplo carregados (14 semanas fictícias).');
+}
+
+/* ===== filtros ===== */
+function montarFiltros(){
+  const meses=[...new Set(linhas.map(l=>l.data.slice(0,7)))].sort().reverse();
+  const fm=document.getElementById('f-mes');
+  fm.innerHTML=meses.map(ym=>{const[a,m]=ym.split('-');
+    return `<option value="${ym}">${MESES[+m-1]}/${a}</option>`;}).join('');
+  const pessoas=[...new Set(linhas.map(l=>l.pessoa))].sort((a,b)=>a.localeCompare(b,'pt'));
+  const fp=document.getElementById('f-pessoa');
+  fp.innerHTML='<option value="">Todo o serviço</option>'+pessoas.map(p=>`<option>${p}</option>`).join('');
+}
+
+/* ===== cálculo ===== */
+function diasDistintos(ls){return new Set(ls.map(l=>l.data)).size;}
+function noGrupo(l){
+  const g=document.getElementById('f-grupo').value;
+  if(!g)return true;
+  if(g==='S')return !l.res;
+  if(g==='R')return l.res;
+  return l.nivel===g;
+}
+function render(){
+  const ym=document.getElementById('f-mes').value;
+  const quem=document.getElementById('f-pessoa').value;
+  const grupo=document.getElementById('f-grupo').value;
+  const doMes=linhas.filter(l=>l.data.startsWith(ym)&&noGrupo(l));
+  const base=quem?doMes.filter(l=>l.pessoa===quem):doMes;
+  const[ano,mes]=ym.split('-').map(Number);
+
+  // herói: cartão-ponto
+  document.getElementById('hero-mes').textContent=MESES[mes-1]+'/'+ano;
+  const nomeGrupo={'':'Todo o serviço',S:'Staffs',R:'Residentes',R1:'Residentes R1',R2:'Residentes R2',R3:'Residentes R3'}[grupo];
+  document.getElementById('hero-quem').textContent=quem||nomeGrupo;
+  const nDias=diasDistintos(base);
+  document.getElementById('hero-dias').textContent=nDias;
+  document.getElementById('hero-dias-l').textContent=quem?'dias trabalhados':'dias com mapa';
+  desenharCalendario(ano,mes,base,quem,doMes);
+
+  // KPIs
+  const pessoasAtivas=new Set(doMes.map(l=>l.pessoa)).size;
+  const kpis=quem?[
+    [base.length,'escalas no mês'],
+    [new Set(base.map(l=>l.clinica)).size,'clínicas diferentes'],
+    [base.filter(l=>/PLANT/i.test(l.clinica)).length,'plantões'],
+    [Math.round(100*base.filter(l=>l.periodo!=='dia todo').length/(base.length||1))+'%','meio período'],
+  ]:[
+    [diasDistintos(doMes),'dias com mapa'],
+    [pessoasAtivas,'pessoas ativas'],
+    [doMes.length,'escalas no mês'],
+    [(pessoasAtivas?(sumDiasPorPessoa(doMes)/pessoasAtivas).toFixed(1):0),'média dias/pessoa'],
+  ];
+  document.getElementById('kpis').innerHTML=kpis.map(([v,l])=>
+    `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  if(/^R[1-3]$/.test(grupo)&&!doMes.length&&linhas.some(l=>l.res&&!l.nivel)){
+    document.getElementById('ranking').innerHTML=
+      '<p class="dica">Este CSV não traz os níveis (R1/R2/R3). Exporte novamente na Central do MapaAnest v2.7+.</p>';
+  }
+  renderRanking(doMes,quem);
+  renderGraficos(ym,doMes,base,quem);
+}
+function sumDiasPorPessoa(ls){
+  const m={};ls.forEach(l=>{(m[l.pessoa]=m[l.pessoa]||new Set()).add(l.data);});
+  return Object.values(m).reduce((s,x)=>s+x.size,0);
+}
+function desenharCalendario(ano,mes,base,quem,doMes){
+  const cal=document.getElementById('hero-cal');
+  const datasQuem=new Set(base.map(l=>l.data));
+  const datasServ=new Set(doMes.map(l=>l.data));
+  const nDias=new Date(ano,mes,0).getDate();
+  const ini=new Date(ano,mes-1,1).getDay();
+  let html=['D','S','T','Q','Q','S','S'].map(d=>`<div class="dsem">${d}</div>`).join('');
+  for(let i=0;i<ini;i++)html+='<div class="dia vazio"></div>';
+  for(let d=1;d<=nDias;d++){
+    const iso=`${ano}-${String(mes).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let cls='dia';
+    if(datasQuem.has(iso))cls+=' ponto';
+    else if(quem&&datasServ.has(iso))cls+=' parcial'; // houve mapa, mas a pessoa não trabalhou
+    html+=`<div class="${cls}">${d}</div>`;
+  }
+  cal.innerHTML=html;
+}
+function renderRanking(doMes,quem){
+  const m={};
+  doMes.forEach(l=>{
+    m[l.pessoa]=m[l.pessoa]||{dias:new Set(),res:l.res,nivel:l.nivel};
+    m[l.pessoa].dias.add(l.data);
+  });
+  const ord=Object.entries(m).map(([p,x])=>({p,d:x.dias.size,res:x.res,nv:x.nivel}))
+    .sort((a,b)=>b.d-a.d||a.p.localeCompare(b.p,'pt'));
+  const max=ord.length?ord[0].d:1;
+  document.getElementById('ranking').innerHTML=ord.map(x=>{
+    const res=x.res;
+    const cor=res?'var(--ambar)':'var(--scrub)';
+    const sel=quem===x.p?'background:var(--scrub-claro);border-radius:10px;padding:7px 8px':'';
+    return `<div class="rk" style="${sel};cursor:pointer" onclick="abrirFicha('${x.p.replace(/'/g,"\\'")}')">
+      <div class="nome">${x.p} <span class="tagf ${res?'tag-r':'tag-s'}">${res?(x.nv||'Res'):'Staff'}</span></div>
+      <div class="barra"><div style="width:${Math.round(100*x.d/max)}%;background:${cor}"></div></div>
+      <div class="dias">${x.d}<small> dia${x.d!==1?'s':''}</small></div></div>`;
+  }).join('')||'<p class="dica">Sem escalas neste mês.</p>';
+}
+function abrirFicha(p){
+  const fp=document.getElementById('f-pessoa');
+  fp.value=fp.value===p?'':p;
+  render();window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ===== gráficos ===== */
+function novoGrafico(id,cfg){
+  if(graficos[id])graficos[id].destroy();
+  graficos[id]=new Chart(document.getElementById(id),cfg);
+}
+function renderGraficos(ym,doMes,base,quem){
+  Chart.defaults.font.family="'Sora',sans-serif";
+  Chart.defaults.color='#5A7189';
+  const scrub='#177E63',ambar='#C77F0F',tinta='#12314F';
+
+  // clínicas no mês
+  const porClin={};base.forEach(l=>porClin[l.clinica]=(porClin[l.clinica]||0)+1);
+  const clinOrd=Object.entries(porClin).sort((a,b)=>b[1]-a[1]);
+  novoGrafico('g-clinicas',{type:'bar',
+    data:{labels:clinOrd.map(c=>c[0]),datasets:[{data:clinOrd.map(c=>c[1]),backgroundColor:scrub,borderRadius:6}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{precision:0}}}}});
+
+  // evolução mensal (todos os meses): dias trabalhados (pessoa) ou dias com mapa (serviço)
+  const meses=[...new Set(linhas.map(l=>l.data.slice(0,7)))].sort();
+  const serie=meses.map(m=>{
+    const ls=(quem?linhas.filter(l=>l.pessoa===quem):linhas.filter(noGrupo)).filter(l=>l.data.startsWith(m));
+    return diasDistintos(ls);
+  });
+  document.getElementById('evo-sub').textContent=quem?'· dias trabalhados por mês':'· dias com mapa por mês';
+  novoGrafico('g-evolucao',{type:'line',
+    data:{labels:meses.map(m=>MESES[+m.slice(5)-1]+'/'+m.slice(2,4)),
+      datasets:[{data:serie,borderColor:scrub,backgroundColor:'rgba(23,126,99,.12)',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:scrub}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{ticks:{precision:0},beginAtZero:true}}}});
+
+  // staff × residente no mês (só visão do serviço)
+  document.getElementById('sec-func').style.display=quem?'none':'';
+  if(!quem){
+    const temNiveis=doMes.some(l=>l.nivel);
+    let labels,dados,cores;
+    if(temNiveis){
+      const conta=f=>doMes.filter(f).length;
+      labels=['Staff','R1','R2','R3'];
+      dados=[conta(l=>!l.res),conta(l=>l.nivel==='R1'),conta(l=>l.nivel==='R2'),conta(l=>l.nivel==='R3')];
+      cores=[scrub,'#E3A93C',ambar,'#8C5A0B'];
+    }else{
+      const st=doMes.filter(l=>!l.res).length;
+      labels=['Staff','Residente'];dados=[st,doMes.length-st];cores=[scrub,ambar];
+    }
+    novoGrafico('g-funcao',{type:'doughnut',
+      data:{labels,datasets:[{data:dados,backgroundColor:cores,borderWidth:0}]},
+      options:{plugins:{legend:{position:'bottom'}},cutout:'62%'}});
+  }
+
+  // dia da semana no mês
+  const dsem=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+  const rot=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const cont=dsem.map(d=>base.filter(l=>l.dia.toLowerCase()===d).length);
+  novoGrafico('g-diasem',{type:'bar',
+    data:{labels:rot,datasets:[{data:cont,backgroundColor:tinta,borderRadius:6}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{ticks:{precision:0},beginAtZero:true}}}});
+}
+
+/* ===== relatório PDF ===== */
+function capturarBloco(el){
+  return html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,
+    onclone:doc=>{
+      // matar animações (evita captura com opacidade parcial) e liberar nomes completos
+      const st=doc.createElement('style');
+      st.textContent='*{animation:none!important;transition:none!important;opacity:1}'+
+        '.rk .nome{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}'+
+        '.hero,.kpi,.secao{box-shadow:none!important}';
+      doc.head.appendChild(st);
+    }});
+}
+async function gerarRelatorio(){
+  const btn=document.getElementById('btn-pdf');
+  btn.disabled=true;btn.textContent='Gerando…';
+  const painel=document.getElementById('painel');
+  try{
+    const ym=document.getElementById('f-mes').value;
+    const quem=document.getElementById('f-pessoa').value;
+    const[a,m]=ym.split('-');
+    // largura de desktop para o relatório: blocos proporcionais e nomes inteiros
+    painel.style.width='780px';painel.style.maxWidth='none';
+    Object.values(graficos).forEach(g=>g.resize());
+    await new Promise(r=>setTimeout(r,350));
+    // capturar seção por seção: nenhuma linha é fatiada na virada de página
+    const blocos=[...document.querySelectorAll('#painel .hero, #painel .kpis, #painel .secao')]
+      .filter(el=>el.offsetParent!==null); // ignora seções ocultas
+    const pdf=new jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+    const MX=10, LARG=190, TOPO=24, FIM=287;
+    // cabeçalho da primeira página
+    pdf.setFont('helvetica','bold');pdf.setFontSize(15);pdf.setTextColor(18,49,79);
+    pdf.text('AnestStats HUSE — Relatório '+MESES[+m-1]+'/'+a+(quem?' · '+quem:''),MX,15);
+    pdf.setDrawColor(23,126,99);pdf.setLineWidth(1);pdf.line(MX,18,MX+LARG,18);
+    let y=TOPO;
+    for(let i=0;i<blocos.length;i++){
+      btn.textContent=`Gerando ${i+1}/${blocos.length}…`;
+      const canvas=await capturarBloco(blocos[i]);
+      let hMM=canvas.height*LARG/canvas.width;
+      if(hMM>FIM-TOPO)hMM=FIM-TOPO; // bloco maior que a página: ajusta à página
+      if(y+hMM>FIM){pdf.addPage();y=12;}
+      pdf.addImage(canvas.toDataURL('image/jpeg',.93),'JPEG',MX,y,LARG,hMM);
+      y+=hMM+5;
+    }
+    const nome=`aneststats_${ym}${quem?'_'+quem.replace(/[^\wÀ-ú]+/g,'_'):''}.pdf`;
+    const file=new File([pdf.output('blob')],nome,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      mostrarEnvio(file);
+    }else{
+      const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+      toast('Relatório baixado.');
+    }
+  }catch(e){toast('Falha ao gerar: '+e.message);}
+  painel.style.width='';painel.style.maxWidth='';
+  Object.values(graficos).forEach(g=>g.resize());
+  btn.disabled=false;btn.textContent='📄 Relatório PDF';
+}
+function mostrarEnvio(file){
+  const f=document.createElement('div');
+  f.style.cssText='position:fixed;inset:0;background:rgba(18,49,79,.93);z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px';
+  f.innerHTML=`<div style="color:#fff;font-weight:700;font-size:16px;text-align:center">Relatório pronto!</div>
+    <button id="env" class="btn btn-verde">📤 Compartilhar PDF</button>
+    <button id="fech" class="btn" style="color:#fff;border:1.5px solid rgba(255,255,255,.4);border-radius:12px;padding:12px 20px">Fechar</button>`;
+  f.querySelector('#env').onclick=()=>{ // no gesto do toque, como o iOS exige
+    navigator.share({files:[file],title:'Relatório AnestStats'})
+      .then(()=>toast('Enviado!')).catch(err=>{if(err&&err.name!=='AbortError')toast('Não foi possível compartilhar.');});
+  };
+  f.querySelector('#fech').onclick=()=>f.remove();
+  document.body.appendChild(f);
+}
+
+/* ===== inicialização ===== */
+(function(){
+  const salvo=store.getItem('as_csv');
+  if(salvo){try{usarCSV(salvo);}catch(e){}}
+})();
+</script>
+</body>
+</html>
